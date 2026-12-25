@@ -6,7 +6,7 @@
 """
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 
 def process(src, out, lang: str | None = None, *, force: bool = False, jobs: int | None = None,
