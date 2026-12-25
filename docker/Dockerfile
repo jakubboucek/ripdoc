@@ -20,6 +20,8 @@
 FROM scratch AS isirfix
 
 FROM debian:trixie-slim AS pdf
+# Build-time only (ARG, not ENV): apt must not look for a terminal to ask questions.
+ARG DEBIAN_FRONTEND=noninteractive
 # hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install --no-install-recommends -y \
@@ -54,6 +56,7 @@ CMD ["--help"]
 
 FROM pdf AS doc
 USER root
+ARG DEBIAN_FRONTEND=noninteractive
 # Substitutes for Office fonts, so that converted Word documents paginate like the original:
 # Liberation (Times New Roman, Arial, Courier New), Carlito (Calibri), Caladea (Cambria) and
 # Wine's Tahoma are metric-compatible; EB Garamond is only close (no free metric-compatible

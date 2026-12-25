@@ -76,17 +76,3 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  dockerhub-description:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: publish
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: peter-evans/dockerhub-description@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: jakubboucek/ripdoc
-          short-description: "Rip the text out of documents: font repair, OCR only where needed, per-page quality"
-          readme-filepath: ./README.md
-          enable-url-completion: true
