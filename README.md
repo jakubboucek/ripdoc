@@ -11,6 +11,38 @@ attachments, and Word files disguised as `.pdf`.
 It is tuned and tested on Czech official documents (the default language profile is
 Czech); other languages are added through [language profiles](#languages).
 
+## Why another PDF text extractor?
+
+General-purpose converters assume that a PDF's text layer tells the truth. Documents
+published by Czech courts and public registries often do not: their generators embed
+fonts without a ToUnicode map, so the page looks right but copies out as garbage; filings
+arrive as scans or with screenshots pasted in; delivery receipts and court instructions
+hide as attachments of PDF portfolios; Word documents are attached under a `.pdf` name.
+
+We compared [microsoft/markitdown](https://github.com/microsoft/markitdown) (0.1.10, local
+converters only) with ripdoc's pipeline on the hardest documents of one insolvency case:
+
+| Problem | markitdown | ripdoc |
+|---|---|---|
+| fonts without ToUnicode (most problem documents) | `(cid:46)(cid:85)…`, 0–18 % of the words | font repair, full text |
+| scans, screenshots | no local OCR (only Azure or an LLM) | local OCR, only on the pages that need it |
+| text layer present but tricky | words glued together (`KrajskýsoudvPraze`), faux-bold doubled (`ooddlluužžeenníí`) | `pdftotext` spacing and deduplication |
+| PDF portfolios | only the "open in Acrobat 9" cover page | every attachment unpacked and processed |
+| page boundaries | lost, one Markdown stream | kept, quality per page |
+
+markitdown is a fine converter of Office formats to Markdown; it is not built for
+documents whose text layer lies.
+
+ripdoc is optimised for that environment – Czech government documents as they are
+published in public registries – and adds what makes processing large volumes
+affordable: **measured signals of extraction quality**. Each document is analysed before
+anything expensive runs (fonts, readability of the text in the selected languages,
+image coverage, a quick OCR of the page rendered without its text layer), so the costly
+steps – font repair, OCR – run only where they are needed. Each page then gets flags that
+say whether its text can be trusted. Language models, which are expensive at volume, are
+needed neither to choose the method nor to check every page: only the pages flagged
+`needs_check` are worth a look, by a person or a model.
+
 ## What it does
 
 For every document ripdoc decides on its own what it needs:
