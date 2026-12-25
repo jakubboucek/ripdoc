@@ -38,7 +38,7 @@ RUN --mount=type=bind,from=isirfix,target=/mnt/isirfix \
          mkdir /tmp/isirfix && cp -r /mnt/isirfix/pyproject.toml /mnt/isirfix/README.md /mnt/isirfix/LICENSE /mnt/isirfix/src /tmp/isirfix/ \
          && /opt/ripdoc/bin/pip install --no-cache-dir /tmp/isirfix && rm -rf /tmp/isirfix; \
        elif [ -n "$ISIRFIX" ]; then /opt/ripdoc/bin/pip install --no-cache-dir "$ISIRFIX"; fi
-COPY pyproject.toml README.md /src/
+COPY pyproject.toml README.md LICENSE /src/
 COPY src/ /src/src/
 RUN /opt/ripdoc/bin/pip install --no-cache-dir /src \
     && /opt/ripdoc/bin/pip uninstall -y pip \

@@ -3,6 +3,8 @@ name = "ripdoc"
 version = "0.1.1"
 description = "Rip the text out of documents: font repair, OCR only where needed, unpacked portfolios and per-page quality flags"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "Jakub Bouček" }]
 classifiers = [
@@ -29,7 +31,7 @@ ripdoc = "ripdoc.cli:main"
 Repository = "https://github.com/jakubboucek/ripdoc"
 
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

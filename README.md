@@ -188,5 +188,8 @@ docker run --rm ripdoc:test
 
 ## Licence
 
-To be decided. Test documents in `tests/fixtures/` are public documents of the Czech
-insolvency registry, see [tests/fixtures/README.md](tests/fixtures/README.md).
+[MIT](LICENSE). The images also contain third-party software under its own licences,
+among them [isirfix](https://git.blba.cz/public-projects/isirfix) (MIT) and EB Garamond
+(SIL Open Font License, licence text next to the font files). The test documents in
+`tests/fixtures/` are public documents of the Czech insolvency registry included for
+testing, see [tests/fixtures/README.md](tests/fixtures/README.md).
