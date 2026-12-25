@@ -1,0 +1,6 @@
+.git
+out
+build
+dist
+**/__pycache__
+**/*.ripdoc
