@@ -1,0 +1,64 @@
+{
+  "B-35-plain.pdf": {
+    "action": "plain",
+    "image_text_pages": [],
+    "pages": 1,
+    "check_pages": [],
+    "contains": ["č. j. KSPH 68 INS 12141/2021-B-35", "Vážený insolvenční správce"]
+  },
+  "B-28-broken-fonts.pdf": {
+    "needs": ["fix"],
+    "action": "fix",
+    "image_text_pages": [],
+    "pages": 3,
+    "check_pages": [2],
+    "contains": ["pobírám příspěvek na mobilitu od ÚP 900,- Kč měsíčně", "nároková dávka v rámci mého hendikepu"]
+  },
+  "B-64-letterhead-image.pdf": {
+    "needs": ["fix"],
+    "action": "fix",
+    "image_text_pages": [],
+    "pages": 6,
+    "check_pages": [],
+    "contains": ["Sdělení insolvenčního správce", "čj. KSPH 68 INS 12141 / 2021-B-63 ze dne 9. prosince 2026"]
+  },
+  "P3-2-image-text.pdf": {
+    "action": "ocr",
+    "image_text_pages": [1],
+    "pages": 2,
+    "contains": ["Věřitel: NAUDU a.s., IČ: 08084408"]
+  },
+  "B-39-screenshot.pdf": {
+    "action": "ocr",
+    "image_text_pages": [2],
+    "pages": 3,
+    "contains": ["zasílám komunikaci s insolvenčním správcem", "Pohledávku jsem náhodou našel"]
+  },
+  "B-3-p13-14-rotated-scan.pdf": {
+    "action": "ocr",
+    "pages": 2,
+    "contains": ["Seznam přihlášených pohledávek", "Krajskému soudu v Praze", "Zdeněk Horák"]
+  },
+  "A-8-portfolio-docx.pdf": {
+    "needs": ["office"],
+    "action": "unpack",
+    "contains": ["===== 06-HorákI.docx.pdf =====", "Zveřejni v insolvenčním rejstříku", "Výpis o provedení kontroly datové schránky"],
+    "attachments": [
+      {"type": "pdf", "action": "plain"},
+      {"type": "pdf", "action": "plain"},
+      {"type": "pdf", "action": "plain"},
+      {"type": "pdf", "action": "plain"},
+      {"type": "pdf", "action": "plain"},
+      {"type": "docx", "action": "plain", "files": ["text.md"], "contains": ["Dosud zapsané přihlášky odešli správci"]},
+      {"type": "pdf", "action": "plain", "contains": ["Spisová značka: 68INS 12141/2021"]}
+    ]
+  },
+  "B-1-portfolio-doc.pdf": {
+    "needs": ["office"],
+    "action": "unpack",
+    "attachments": [
+      {"type": "pdf", "action": "plain"},
+      {"type": "doc", "contains": ["Zveřejni v insolvenčním rejstříku", "EXP: - insolvenčnímu správci do DS"]}
+    ]
+  }
+}
