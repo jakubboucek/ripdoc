@@ -48,10 +48,12 @@ against the rendered page:
 
 ## Usage
 
-Images (build them yourself for now, see [Building](#building)):
+Images on Docker Hub ([`jakubboucek/ripdoc`](https://hub.docker.com/r/jakubboucek/ripdoc)), mirrored
+to `ghcr.io/jakubboucek/ripdoc`, for amd64 and arm64. Tags: `:pdf`, `:doc` (latest release),
+`:0.1-pdf`, `:0.1.0-doc` and so on (pinned).
 
-- `ripdoc:pdf` – PDF tooling: poppler, qpdf, ghostscript, ocrmypdf, tesseract (`ces`, `eng`), pikepdf, mammoth, isirfix
-- `ripdoc:doc` – `:pdf` + LibreOffice for legacy `.doc` and page-faithful `.docx`, with substitutes for
+- `jakubboucek/ripdoc:pdf` – PDF tooling: poppler, qpdf, ghostscript, ocrmypdf, tesseract (`ces`, `eng`), pikepdf, mammoth, isirfix
+- `jakubboucek/ripdoc:doc` – `:pdf` + LibreOffice for legacy `.doc` and page-faithful `.docx`, with substitutes for
   Office fonts common in Czech letters: metric-compatible Liberation (Times New Roman, Arial,
   Courier New), Carlito (Calibri), Caladea (Cambria), Tahoma (Wine), URW P052/C059 (Book Antiqua,
   Palatino Linotype, Century Schoolbook) and EB Garamond for Garamond (similar design, different
@@ -59,7 +61,7 @@ Images (build them yourself for now, see [Building](#building)):
 
 ```sh
 docker run --rm --network none --read-only --tmpfs /tmp \
-  -v "$PWD:/work" ripdoc:doc process filing.pdf -o out/filing
+  -v "$PWD:/work" jakubboucek/ripdoc:doc process filing.pdf -o out/filing
 ```
 
 Output directory:
@@ -115,7 +117,7 @@ foreign_below = 0.08
 ```
 
 ```dockerfile
-FROM ripdoc:pdf
+FROM jakubboucek/ripdoc:pdf
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr-deu \
     && rm -rf /var/lib/apt/lists/*
