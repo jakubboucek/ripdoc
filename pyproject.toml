@@ -1,0 +1,47 @@
+[project]
+name = "ripdoc"
+version = "0.1.0"
+description = "Rip the text out of documents: font repair, OCR only where needed, unpacked portfolios and per-page quality flags"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Jakub Bouček" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Natural Language :: Czech",
+    "Natural Language :: English",
+    "Topic :: Text Processing",
+]
+dependencies = [
+    "pikepdf>=9,<11",
+    "pillow>=11,<13",
+    "mammoth>=1.9,<2",
+]
+
+[project.optional-dependencies]
+# isirfix repairs fonts without ToUnicode; without it such PDFs go to forced OCR.
+fix = ["isirfix>=0.1,<0.2"]
+test = ["pytest>=8,<10"]
+
+[project.scripts]
+ripdoc = "ripdoc.cli:main"
+
+[project.urls]
+Repository = "https://github.com/jakubboucek/ripdoc"
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ripdoc = ["profiles/*.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "fix: needs isirfix",
+    "office: needs LibreOffice (the :doc image)",
+    "slow: runs OCR",
+]

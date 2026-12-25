@@ -1,0 +1,17 @@
+# English. Stopword ratio of ordinary English prose is about 0.35–0.5.
+code = "en"
+name = "English"
+ocr = ["eng"]
+script = "latin"
+
+stopwords = """
+a an the and or but if of to in on at by for from with as is are was were be been being it its
+this that these those there here he she they we you i his her their our your not no so than
+then also which who whom what when where why how all any each other such only own same can will
+would should could may might must has have had do does did into over under about after before
+between through during without within upon per
+"""
+
+[thresholds]
+stopword_ratio = 0.12
+foreign_below = 0.08

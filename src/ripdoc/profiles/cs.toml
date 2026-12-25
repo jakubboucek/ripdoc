@@ -1,0 +1,22 @@
+# Czech – the default profile. Thresholds were calibrated on documents of the Czech
+# insolvency registry (ISIR): Czech prose scores 0.25–0.4, garbled text 0.03–0.09.
+code = "cs"
+name = "Čeština"
+# Czech documents routinely quote English names and terms, so English OCR is included.
+ocr = ["ces", "eng"]
+script = "latin"
+
+# Common short words (conjunctions, prepositions, pronouns) plus typical words of court
+# documents. The legal vocabulary is kept from the original calibration; a neutral list
+# would score court documents slightly lower.
+stopwords = """
+a i o u v k s z na ve se je že do za od po pro při pod nad před mezi bez ke ze co to ten ta
+tak jak by byl byla bylo jsou jsem jste být není než nebo ani ale však také jeho jejich její
+které který která kterou tohoto toto této tento podle dne ve výši kč soud soudu soudem
+insolvenční insolvenčního správce dlužník dlužníka dlužníkovi věřitel věřitele pohledávky
+usnesení řízení zákona odst písm sb vyhlášky praze krajský krajského č j sp zn ins
+"""
+
+[thresholds]
+stopword_ratio = 0.12   # text is readable in this language at or above
+foreign_below = 0.08    # readable text below this is flagged as another language
