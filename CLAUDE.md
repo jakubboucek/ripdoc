@@ -25,7 +25,8 @@ working on the code.
 | `probe.py` | analysis of a PDF and the decision `plain` / `fix` / `ocr` / `ocr-force` / `unpack` |
 | `metrics.py` | language-neutral `wordlike`, `stopword_ratio` |
 | `profiles.py` | language profiles (`profiles/*.toml`, `RIPDOC_PROFILE_PATH`), combination `cs+en` |
-| `quality.py` | per-page flags and `needs_check` |
+| `quality.py` | per-page flags and `needs_check`, which unreadable pages get fallback OCR |
+| `doctypes.py` | known page types (`doctypes/*.toml`, `RIPDOC_DOCTYPE_PATH`): weighted fuzzy signals, waived flags |
 | `fix.py` | optional isirfix (font repair); without it broken fonts go to `ocr-force` |
 | `unpack.py` | embedded files of portfolios (name tree, file attachment annotations) |
 | `sniff.py` | real file type from content (Word files named `.pdf`) |

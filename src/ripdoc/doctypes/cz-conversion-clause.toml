@@ -1,0 +1,38 @@
+# Czech POINT conversion clause ("Doložka z konverze dokumentu do elektronické podoby"),
+# the last page of a paper document converted to electronic form. Its text is a clean text
+# layer; the small stamp or QR code is an image whose OCR always has low confidence.
+id = "cz-conversion-clause"
+name = "Czech POINT conversion clause (doložka konverze)"
+threshold = 0.7
+
+[[signals]]
+phrase = "Doložka z konverze dokumentu do elektronické podoby"
+weight = 3
+
+[[signals]]
+regex = "vznikl prevedenim (listinneho|elektronickeho) dokumentu do (elektronickeho|listinneho) dokumentu"
+weight = 2
+
+[[signals]]
+phrase = "Vzniklý dokument obsahem odpovídá vstupnímu dokumentu"
+weight = 2
+
+[[signals]]
+phrase = "Konverzi provedl subjekt"
+weight = 1
+
+[[signals]]
+phrase = "Jméno a příjmení osoby, která konverzi provedla"
+weight = 1
+
+[[signals]]
+phrase = "Kontrolu doložky lze provést v centrální evidenci doložek"
+weight = 1
+
+[[signals]]
+regex = "czechpoint cz overovacidolozky"
+weight = 1
+
+[waive]
+flags = ["low_ocr_conf"]
+max_img_body = 0.15

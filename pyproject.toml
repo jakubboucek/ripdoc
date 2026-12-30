@@ -38,7 +38,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-ripdoc = ["profiles/*.toml"]
+ripdoc = ["profiles/*.toml", "doctypes/*.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

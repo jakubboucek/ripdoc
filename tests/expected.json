@@ -60,5 +60,25 @@
       {"type": "pdf", "action": "plain"},
       {"type": "doc", "contains": ["Zveřejni v insolvenčním rejstříku", "EXP: - insolvenčnímu správci do DS"]}
     ]
+  },
+  "19742-B-128-p1-unmapped-fonts.pdf": {
+    "needs": ["fix"],
+    "pages": 1,
+    "ocr_fallback_pages": [1],
+    "check_pages": [],
+    "page_flags": {"1": ["ocr_fallback", "!unresolved_glyphs"]},
+    "contains": ["obracím se na Vás s žádostí o posouzení mé současné finanční", "z prosincové výplaty z YouTube"],
+    "not_contains": ["\ufffd"]
+  },
+  "19742-B-49-p10-41-blacked-out.pdf": {
+    "pages": 2,
+    "check_pages": [2],
+    "page_flags": {"1": ["redacted", "!graphic_without_text"], "2": ["!redacted"]}
+  },
+  "19742-P10-1-p6-conversion-clause.pdf": {
+    "pages": 1,
+    "check_pages": [],
+    "page_types": {"1": "cz-conversion-clause"},
+    "contains": ["Doložka z konverze dokumentu do elektronické podoby"]
   }
 }
