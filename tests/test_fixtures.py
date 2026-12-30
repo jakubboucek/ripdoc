@@ -43,6 +43,14 @@ def _check(r, out, exp):
         assert len(r["pages"]) == exp["pages"]
     if "check_pages" in exp:
         assert r["check_pages"] == exp["check_pages"]
+    if "ocr_fallback_pages" in exp:
+        assert r.get("ocr_fallback_pages", []) == exp["ocr_fallback_pages"]
+    for page, flags in exp.get("page_flags", {}).items():
+        got = r["pages"][int(page) - 1]["flags"]
+        for f in flags:
+            assert (f[1:] not in got) if f.startswith("!") else (f in got), (page, f, got)
+    for page, t in exp.get("page_types", {}).items():
+        assert r["pages"][int(page) - 1].get("page_type") == t, r["pages"][int(page) - 1]
     text = _norm((out / "text.txt").read_text(encoding="utf-8"))
     for phrase in exp.get("contains", []):
         assert _norm(phrase) in text

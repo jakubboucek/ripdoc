@@ -1,10 +1,10 @@
-"""Unit tests without external programs: metrics, profiles, type detection."""
+"""Unit tests without external programs: metrics, profiles, type detection, page types, quality."""
 import io
 import zipfile
 
 import pytest
 
-from ripdoc import metrics, profiles, sniff
+from ripdoc import doctypes, metrics, profiles, quality, sniff
 
 CZECH = ("Krajský soud v Praze rozhodl ve věci dlužníka tak, že insolvenční správce je povinen "
          "do patnácti dnů od právní moci tohoto usnesení předložit soudu zprávu o plnění oddlužení, "
@@ -90,3 +90,78 @@ def test_sniff():
     assert sniff.sniff_bytes(ole + "WordDocument".encode("utf-16-le")) == sniff.DOC
     assert sniff.sniff_bytes(ole) == sniff.OLE
     assert sniff.sniff_bytes(b"hello") is None
+
+
+# Text layer of a conversion clause (KSPH 60 INS 19742/2024-P10-1, page 6), with the OCR-style
+# damage seen in the registry: unmapped capitals and a missing diacritic.
+CLAUSE = """Doložka z konverze dokumentu do elektronické podoby – na žádost
+Dokument 166373715-13654-240726143753.pdf vznikl převedením listinného dokumentu do elektronického
+dokumentu pod pořadovým číslem 16637371513654-240726143753. Vzniklý dokument obsahem odpovídá
+vstupnímu dokumentu. Počet stran dokumentu: 1
+Konverzi provedl subjekt: Voi\ufffdt Luděk, advokát
+Jméno a příjmení osoby, ktera konverzi provedla: LUD\ufffdK VOI\ufffdT
+Konverzí dokumentu se nepotvrzuje správnost a pravdivost údajů obsažených v dokumentu. Kontrolu
+doložky lze provést v centrální evidenci doložek na adrese https://www.czechpoint.cz/overovacidolozky ."""
+
+
+def test_normalise_drops_case_diacritics_and_punctuation():
+    assert doctypes.normalise("Doložka – z KONVERZE, dokumentu!") == "dolozka z konverze dokumentu"
+
+
+def test_phrase_ratio_tolerates_ocr_errors():
+    text = doctypes.normalise("Dolozka z konverse dokumentu do elektronicke podoby – na zadost")
+    assert doctypes.phrase_ratio(doctypes.normalise("Doložka z konverze dokumentu do elektronické podoby"), text) > 0.9
+    assert doctypes.phrase_ratio("uplne jina veta", text) < 0.6
+
+
+def test_conversion_clause_is_recognised():
+    t, score = doctypes.match(CLAUSE)
+    assert t is not None and t.id == "cz-conversion-clause" and score >= 0.9
+    assert doctypes.match(CZECH)[0] is None
+
+
+def test_page_type_waives_only_listed_flags_and_small_images():
+    langs = profiles.resolve("cs")
+    pp = {"img_body": 0.05, "ocr_conf": 10.0}
+    q = quality.page_quality(CLAUSE, pp, "SAG", langs)
+    assert q["page_type"] == "cz-conversion-clause" and q["check_waived"] == ["low_ocr_conf"]
+    assert "low_ocr_conf" in q["flags"] and not q["needs_check"]
+    # A large image on the page: the exception does not apply.
+    big = quality.page_quality(CLAUSE, {"img_body": 0.6, "ocr_conf": 10.0}, "SAG", langs)
+    assert big["needs_check"] and "check_waived" not in big
+    # Unresolved glyphs are not waived.
+    broken = CLAUSE + " \ufffd\ufffd\ufffd\ufffd"
+    assert quality.page_quality(broken, pp, "SAG", langs)["needs_check"]
+
+
+def test_user_page_types(tmp_path, monkeypatch):
+    (tmp_path / "receipt.toml").write_text(
+        'id = "test-receipt"\nthreshold = 0.5\n[[signals]]\nphrase = "Potvrzení o dodání a doručení"\nweight = 1\n'
+        '[waive]\nflags = ["low_ocr_conf"]\n', encoding="utf-8")
+    monkeypatch.setenv("RIPDOC_DOCTYPE_PATH", str(tmp_path))
+    t, _ = doctypes.match("Potvrzeni o dodani a doruceni do datove schranky")
+    assert t is not None and t.id == "test-receipt"
+    (tmp_path / "bad.toml").write_text('id = "bad"\n[[signals]]\nweight = 1\n', encoding="utf-8")
+    monkeypatch.setenv("RIPDOC_DOCTYPE_PATH", str(tmp_path) + ":")
+    with pytest.raises(doctypes.DocTypeError):
+        doctypes.load_all()
+
+
+def test_redacted_page_needs_no_check():
+    langs = profiles.resolve("cs")
+    black = quality.page_quality("", {"img_body": 1.0, "black_cover": 1.0, "black_purity": 1.0}, None, langs)
+    assert black["flags"] == ["redacted"] and not black["needs_check"]
+    partly = quality.page_quality("", {"img_body": 1.0, "black_cover": 0.8, "black_purity": 1.0}, None, langs)
+    assert "graphic_without_text" in partly["flags"] and partly["needs_check"]
+    dark_mode = quality.page_quality("", {"img_body": 1.0, "black_cover": 1.0, "black_purity": 0.9}, None, langs)
+    assert "graphic_without_text" in dark_mode["flags"] and dark_mode["needs_check"]
+
+
+def test_fallback_text_must_be_better():
+    langs = profiles.resolve("cs")
+    unmapped = "\ufffd" * 200
+    assert quality.unreadable(unmapped) and not quality.unreadable(CZECH)
+    assert quality.better(CZECH, unmapped, langs)
+    assert not quality.better("", unmapped, langs)
+    assert quality.better(CZECH, GARBLED, langs)
+    assert not quality.better(GARBLED, GARBLED, langs)

@@ -55,6 +55,12 @@ For every document ripdoc decides on its own what it needs:
 | `ocr-force` | the text layer is unreadable even after the font repair | whole pages rasterised and OCRed |
 | `unpack` | PDF portfolio / embedded files | every embedded file is unpacked and processed recursively |
 
+Whatever the action, pages whose text is still unreadable afterwards – glyphs the font
+repair could not map, garbage text that `--redo-ocr` keeps because it is vector text – are
+rasterised and OCRed one by one (`ocrmypdf --force-ocr --pages`, `work/ocr-fallback.pdf`).
+The OCR text replaces the page's text only when it is better; such pages carry the flag
+`ocr_fallback` and are listed in `ocr_fallback_pages`.
+
 Word documents (`.docx`, legacy `.doc`) are detected by content, not by name. With
 LibreOffice (the `:doc` image) they are converted to PDF and go through the same
 page-based pipeline; a `.docx` also gets a Markdown rendition (mammoth).
@@ -75,8 +81,11 @@ against the rendered page:
 | `low_ocr_conf` | mean OCR confidence below 80 | yes |
 | `grey_zone_not_ocr` | a few words in graphics, but the page was not OCRed | yes |
 | `graphic_without_text` | no text, images over ≥ 50 % of the page body | yes |
+| `redacted` | no text, one solid black block over ≥ 85 % of the page body (blacked out when anonymised) | no |
 | `foreign_language` | readable, but none of the selected languages | no |
-| `ocr`, `empty`, `few_unresolved_glyphs` | information | no |
+| `ocr`, `ocr_fallback`, `empty`, `few_unresolved_glyphs` | information | no |
+
+Known standard forms can waive some flags, see [Page types](#page-types).
 
 ## Usage
 
@@ -103,7 +112,8 @@ result.json   type, analysis, action, per-page quality, attachments, tool versio
 text.txt      text, pages separated by form feed (\f); a portfolio has the text of all
               embedded files, each under "===== <file> ====="
 text.md       Markdown of a .docx
-work/         fixed.pdf, ocr.pdf (PDF with text layer), ocr-only.txt, converted.pdf, logs
+work/         fixed.pdf, ocr.pdf (PDF with text layer), ocr-only.txt, ocr-fallback.pdf
+              (pages OCRed because their text layer was unreadable), converted.pdf, logs
 attachments/  embedded files unchanged (NN-<name>) and NN-<name>/ processed the same way
 ```
 
@@ -120,6 +130,41 @@ import ripdoc
 result = ripdoc.process("filing.pdf", "out/filing", lang="cs+en")
 result["action"], result["check_pages"]
 ```
+
+## Page types
+
+Some pages are standard forms whose flags are known to be harmless: the Czech POINT
+conversion clause has a clean text layer and a small stamp or QR code whose OCR always has
+low confidence. Page types recognise such forms by their fixed wording and say which flags
+do not make the page one to check. The page then gets `page_type` and `page_type_score`,
+and the waived flags in `check_waived`; the flags themselves stay in `flags`.
+
+A page type is a TOML file; built in is `cz-conversion-clause`, more are added at runtime
+from directories in `RIPDOC_DOCTYPE_PATH` (a type with the same `id` overrides a built-in
+one):
+
+```toml
+id = "cz-conversion-clause"
+name = "Czech POINT conversion clause"
+threshold = 0.7                 # share of the total weight a page needs
+
+[[signals]]                     # phrase: compared without case and diacritics, fuzzily
+phrase = "Doložka z konverze dokumentu do elektronické podoby"
+weight = 3
+min_ratio = 0.85                # optional similarity needed (default 0.85)
+
+[[signals]]                     # regex on the normalised text (lower case, no diacritics)
+regex = "czechpoint cz overovacidolozky"
+weight = 1
+
+[waive]
+flags = ["low_ocr_conf"]        # do not make the page one to check
+max_img_body = 0.15             # only when images cover at most this share of the body
+```
+
+The score is the weighted share of matched signals (a phrase counts with its similarity),
+so a page still matches when OCR misreads a word or two. Unresolved glyphs, garbled text and
+the like are waived only if a type lists them.
 
 ## Languages
 

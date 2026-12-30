@@ -8,7 +8,9 @@ Signals:
      (CTM through ``cm``/``q``/``Q`` and nested Form XObjects),
   4. text outside the text layer: the page is rendered without vector text
      (``gs -dFILTERTEXT``) and tesseract counts confident words; words repeated at the
-     same height on several pages (letterheads, logos) do not count.
+     same height on several pages (letterheads, logos) do not count,
+  5. blacked-out pages: in the same render, the block of near-black rows and columns in the
+     page body, its share of the body and how purely black it is (anonymised screenshots).
 
 Placement alone is not enough: letterhead paper is often one full-page image with a logo
 at the top, so the OCR of the text-less render always decides.
@@ -28,12 +30,13 @@ from . import fix, metrics, tools
 from .profiles import Languages
 
 # Raise when signals or thresholds change: cached results of older versions are redone.
-PROBE_VERSION = 4
+PROBE_VERSION = 5
 
 # Page body without margins (shares of page size), where headers, footers, logos and stamps live.
 BODY = {"left": 0.08, "right": 0.08, "top": 0.15, "bottom": 0.10}
 RENDER_DPI = 100
 OCR_WORD_CONF = 70
+BLACK_LEVEL = 40      # grey level (0–255) counted as black
 
 
 def pdf_fonts(path: str) -> tuple[list[dict], list[str]]:
@@ -138,6 +141,31 @@ def ink_ratio(png: str) -> float:
         return sum(hist[:200]) / max(1, g.width * g.height)
 
 
+def black_block(png: str) -> tuple[float, float]:
+    """(cover, purity) of the near-black block in the page body: the rows and columns that are
+    at least half black bound it; cover is its share of the body, purity the share of black
+    pixels inside it. A blacked-out screenshot is ~1.0/1.0, dark-mode text is not pure."""
+    with Image.open(png) as im:
+        g = im.convert("L")
+        g.thumbnail((400, 400))
+    w, h = g.size
+    x0, x1 = int(w * BODY["left"]), int(w * (1 - BODY["right"]))
+    y0, y1 = int(h * BODY["top"]), int(h * (1 - BODY["bottom"]))
+    bw, bh = x1 - x0, y1 - y0
+    if bw <= 0 or bh <= 0:
+        return 0.0, 0.0
+    px = g.load()
+    black = [[px[x, y] <= BLACK_LEVEL for x in range(x0, x1)] for y in range(y0, y1)]
+    rows = [i for i, r in enumerate(black) if sum(r) >= bw / 2]
+    cols = [j for j in range(bw) if sum(black[i][j] for i in range(bh)) >= bh / 2]
+    if not rows or not cols:
+        return 0.0, 0.0
+    a, b, c, d = rows[0], rows[-1] + 1, cols[0], cols[-1] + 1
+    area = (b - a) * (d - c)
+    inside = sum(black[i][j] for i in range(a, b) for j in range(c, d))
+    return round(area / (bw * bh), 3), round(inside / area, 3)
+
+
 def ocr_words(png: str, lang: str) -> tuple[list[tuple[str, float]], float | None]:
     r = tools.run(["tesseract", png, "-", "-l", lang, "--psm", "3", "tsv"],
                   env={**os.environ, "OMP_THREAD_LIMIT": "1"})
@@ -174,6 +202,8 @@ def graphics_text(path: str, n_pages: int, tmp: str, layout: list[dict], lang: s
         ink = ink_ratio(png)
         lay = layout[i - 1] if i - 1 < len(layout) else {}
         entry = {"page": i, "ink": round(ink, 4), **lay}
+        if ink >= 0.5:   # mostly dark render: is it one solid black block?
+            entry["black_cover"], entry["black_purity"] = black_block(png)
         # Prefilter: tesseract only where an image reaches the body, or where there is strong
         # vector graphics without images (text converted to curves). A header logo is not read.
         if lay.get("img_body", 0) >= 0.02 or (ink >= 0.02 and lay.get("img_page", 0) < 0.02) or "layout_error" in lay:

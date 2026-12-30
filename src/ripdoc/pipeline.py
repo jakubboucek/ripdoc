@@ -6,7 +6,8 @@ OUT_DIR layout:
                   of all embedded files, each under a ``===== <file> =====`` header
   text.md         Markdown of a .docx (mammoth), next to the page-based text
   work/           intermediate files: fixed.pdf (font repair), ocr.pdf (with text layer),
-                  ocr-only.txt (OCR text only), converted.pdf (Word via LibreOffice), logs
+                  ocr-only.txt (OCR text only), ocr-fallback.pdf (pages whose text layer was
+                  unreadable, rasterised and OCRed), converted.pdf (Word via LibreOffice), logs
   attachments/    embedded files unchanged (NN-<name>) and NN-<name>/ processed recursively
 
 A finished OUT_DIR is reused when its input, ripdoc and analysis version and languages
@@ -22,7 +23,7 @@ from pathlib import Path
 
 import pikepdf
 
-from . import __version__, fix, metrics, office, probe, quality, sniff, tools, unpack
+from . import __version__, doctypes, fix, metrics, office, probe, quality, sniff, tools, unpack
 from .profiles import Languages
 
 MAX_DEPTH = 5
@@ -93,6 +94,41 @@ def run_ocr(src: Path, work: Path, langs: Languages, force: bool, jobs: int) -> 
     return tools.pdftotext(str(out_pdf)), ocr_only
 
 
+FALLBACK_DPI = 200   # render for the confidence of fallback OCR
+
+
+def ocr_fallback(src: Path, work: Path, langs: Languages, pages: list[int], jobs: int) -> dict[int, tuple[str, float | None]]:
+    """Rasterise and OCR only ``pages`` (``--force-ocr --pages``) into work/ocr-fallback.pdf.
+
+    For pages whose text layer stays unreadable after the chosen action (fonts the repair
+    could not map, garbage text that ``--redo-ocr`` keeps). Returns page → (text, mean OCR
+    confidence of the page)."""
+    flat = work / "fallback-flat.pdf"
+    strip_forms(src, flat)
+    out_pdf = work / "ocr-fallback.pdf"
+    r = tools.run(["ocrmypdf", "-l", langs.ocr, "--force-ocr", "--pages", ",".join(map(str, pages)),
+                   "--rotate-pages", "--deskew", "--output-type", "pdf", "--optimize", "0",
+                   "--oversample", "300", "--jobs", str(jobs), "--invalidate-digital-signatures",
+                   str(flat), str(out_pdf)])
+    (work / "ocr-fallback.log").write_bytes(r.stdout + r.stderr)
+    if r.returncode != 0:
+        flat.unlink(missing_ok=True)
+        tail = (r.stderr or r.stdout).decode("utf-8", "replace").strip().splitlines()[-5:]
+        raise RuntimeError(f"ocrmypdf fallback failed (exit {r.returncode}): " + " | ".join(tail))
+    texts = tools.pdftotext_pages(str(out_pdf))
+    res = {}
+    for n in pages:
+        prefix = work / f"fallback-{n}"
+        tools.run(["pdftoppm", "-r", str(FALLBACK_DPI), "-gray", "-png", "-singlefile", "-f", str(n), "-l", str(n),
+                   str(flat), str(prefix)])
+        png = Path(f"{prefix}.png")
+        conf = probe.ocr_words(str(png), langs.ocr)[1] if png.exists() else None
+        png.unlink(missing_ok=True)
+        res[n] = (texts[n - 1] if n - 1 < len(texts) else "", conf)
+    flat.unlink(missing_ok=True)
+    return res
+
+
 def _attachment_dir(attachments: Path, fname: str) -> Path:
     stem = Path(fname).stem
     return attachments / (stem if stem and stem != fname else f"{fname}.d")
@@ -122,15 +158,38 @@ def _process_pdf(src: Path, out: Path, langs: Languages, r: dict, *, force: bool
     else:
         raise RuntimeError(f"unknown action {action}")
     pages = tools.split_pages(text)
-    ocr_pages = tools.split_pages(ocr_only) if ocr_only else []
+    ocr_pages = dict(enumerate(tools.split_pages(ocr_only), 1)) if ocr_only else {}
     probe_pages = {p["page"]: dict(p) for p in pr.get("pages", [])}
     for g in pr.get("grey_pages", []):
         probe_pages.setdefault(g, {})["grey"] = True
-    r["pages"] = [{"page": i, **quality.page_quality(t, probe_pages.get(i),
-                                                      ocr_pages[i - 1] if i - 1 < len(ocr_pages) else None, langs)}
+    # Pages still unreadable (fonts the repair could not map, garbage kept by --redo-ocr):
+    # rasterise and OCR just those, keep the OCR text where it is better.
+    fallback = set()
+    bad = [i for i, t in enumerate(pages, 1) if quality.unreadable(t)] if action != "ocr-force" else []
+    if bad:
+        try:
+            for i, (t, conf) in ocr_fallback(src, work, langs, bad, jobs).items():
+                if quality.better(t, pages[i - 1], langs):
+                    pages[i - 1] = t
+                    ocr_pages[i] = t
+                    probe_pages.setdefault(i, {})["ocr_conf"] = conf
+                    fallback.add(i)
+        except RuntimeError as e:
+            r.setdefault("notes", []).append(str(e))
+        r["ocr_fallback_pages"] = sorted(fallback)
+        if fallback:
+            text = "\f".join(pages) + "\f"
+    types = doctypes.load_all()
+    r["pages"] = [{"page": i, **quality.page_quality(t, probe_pages.get(i), ocr_pages.get(i), langs,
+                                                      fallback=i in fallback, types=types)}
                   for i, t in enumerate(pages, 1)]
     if pr.get("pages_count") and len(pages) != pr["pages_count"]:
         r["flags"].append(f"page_count_mismatch:{len(pages)}/{pr['pages_count']}")
+    # The repair's count of unmapped glyphs is a flag only while some page still shows them.
+    unmapped = [f for f in r["flags"] if f.startswith("unresolved_glyphs_after_fix:")]
+    if unmapped and not any("unresolved_glyphs" in p["flags"] for p in r["pages"]):
+        r["flags"] = [f for f in r["flags"] if f not in unmapped]
+        r["fix_unresolved_glyphs"] = int(unmapped[0].split(":")[1])
     wl = metrics.wordlike("\n".join(pages))
     if wl is not None and wl < quality.GARBLED_WORDLIKE:
         r["flags"].append("garbled_text")
